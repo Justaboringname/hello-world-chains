@@ -10,7 +10,7 @@ import { plural } from "@/lib/format";
 import { firstParam } from "@/lib/redirect";
 import { createClient } from "@/lib/supabase/server";
 
-export const metadata: Metadata = { title: "Prompt chains" };
+export const metadata: Metadata = { title: { absolute: "Prompt chains · Hello World" } };
 
 type StepRow = { chain_id: number };
 type RunRow = { chain_id: number; created_at: string };

@@ -21,6 +21,7 @@ export function StepForm({
   isLast,
   positions,
   onDone,
+  onCancel,
   submitLabel,
 }: {
   action: Action;
@@ -31,6 +32,7 @@ export function StepForm({
   // For a new step: where it can go (1..n+1). Omitted when editing.
   positions?: number;
   onDone?: () => void;
+  onCancel?: () => void;
   submitLabel: string;
 }) {
   const id = useId();
@@ -42,7 +44,9 @@ export function StepForm({
   const [systemPrompt, setSystemPrompt] = useState(step?.system_prompt ?? "");
   const [userPrompt, setUserPrompt] = useState(step?.user_prompt ?? "");
   const [modelId, setModelId] = useState(step?.model_id ? String(step.model_id) : "");
-  const [position, setPosition] = useState(positions ?? stepOrder);
+  // null: at the end, however many steps there are by the time it's saved.
+  const [picked, setPicked] = useState<number | null>(null);
+  const position = picked !== null && positions && picked <= positions ? picked : (positions ?? stepOrder);
 
   const order = positions ? position : stepOrder;
   const lastHere = positions ? position === positions : isLast;
@@ -98,7 +102,7 @@ export function StepForm({
             <select
               name="position"
               value={position}
-              onChange={(event) => setPosition(Number(event.target.value))}
+              onChange={(event) => setPicked(Number(event.target.value))}
               className={inputClass}
             >
               {Array.from({ length: positions }, (_, i) => i + 1).map((n) => (
@@ -207,8 +211,8 @@ export function StepForm({
         <button type="submit" disabled={pending} className={primaryButtonClass}>
           {pending ? "Saving…" : submitLabel}
         </button>
-        {onDone && (
-          <button type="button" onClick={onDone} disabled={pending} className={secondaryButtonClass}>
+        {onCancel && (
+          <button type="button" onClick={onCancel} disabled={pending} className={secondaryButtonClass}>
             Cancel
           </button>
         )}

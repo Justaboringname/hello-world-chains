@@ -155,6 +155,7 @@ function StepCard({
             stepOrder={step.step_order}
             isLast={isLast}
             onDone={() => setEditing(false)}
+            onCancel={() => setEditing(false)}
             submitLabel="Save step"
           />
         </div>
@@ -211,6 +212,7 @@ export function StepList({ chainId, steps, models }: { chainId: number; steps: S
               setFormKey((key) => key + 1);
               if (steps.length > 0) setAdding(false);
             }}
+            onCancel={steps.length > 0 ? () => setAdding(false) : undefined}
             submitLabel="Add step"
           />
         </div>
