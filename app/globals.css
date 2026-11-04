@@ -1,0 +1,71 @@
+@import "tailwindcss";
+
+/* dark: follows the theme class the root layout puts on <html> (lib/theme.ts):
+   always for "dark", and for "system" only when the device is in dark mode.
+   "light" never matches. */
+@custom-variant dark {
+  &:where(.dark, .dark *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where(.system, .system *) {
+      @slot;
+    }
+  }
+}
+
+/* Same palette as the main app and the admin panel: a soft grey canvas with
+   cards on `surface`. color-scheme makes form controls and scrollbars match. */
+:root {
+  --background: #f6f6f8;
+  --foreground: #18181b;
+  --surface: #ffffff;
+  color-scheme: light;
+}
+
+:root.dark {
+  --background: #09090b;
+  --foreground: #ededed;
+  --surface: #131316;
+  color-scheme: dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root.system {
+    --background: #09090b;
+    --foreground: #ededed;
+    --surface: #131316;
+    color-scheme: dark;
+  }
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-surface: var(--surface);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+/* A little larger on big screens. */
+html {
+  font-size: 100%;
+}
+@media (min-width: 96rem) {
+  html {
+    font-size: 112.5%; /* >= 1536px */
+  }
+}
+
+/* One focus ring for everything, visible on white text and dark chips alike
+   (the browser default takes the text color). */
+:focus-visible {
+  outline: 2px solid var(--color-blue-500, #3b82f6);
+  outline-offset: 2px;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
+}
