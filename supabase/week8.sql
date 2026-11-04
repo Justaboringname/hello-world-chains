@@ -418,6 +418,13 @@ create policy "Superadmins can manage prompt chain run steps"
   with check ((select public.is_superadmin()));
 
 -- 7. A demo chain: the assignment's three steps ------------------------------------------
+-- Its first two steps use Claude Haiku 5.5, which week7.sql didn't seed.
+insert into public.llm_models (provider_id, name, api_model_id, supports_temperature, is_active)
+select p.id, 'Claude Haiku 5.5', 'claude-haiku-5-5', false, true
+  from public.llm_providers p
+ where p.name = 'Anthropic'
+on conflict (api_model_id) do nothing;
+
 -- Describe the photo, find what's funny, then write five captions, with the
 -- glossary ({terms}) and the saved funny captions ({examples}) in the last
 -- prompt. Only added if no chain has its slug yet.

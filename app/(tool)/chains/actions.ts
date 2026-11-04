@@ -13,6 +13,7 @@ import {
   SLUG_PATTERN,
 } from "@/lib/chains";
 import { databaseError, fail, invalid, isId, multiLine, oneLine, optionalId, tooLong, type Parsed } from "@/lib/records";
+import { PHOTO_BUCKET, isRunPhoto } from "@/lib/storage";
 import { createClient } from "@/lib/supabase/server";
 
 // Every action here is a public POST endpoint. requireAdmin() decides who may
@@ -92,16 +93,46 @@ export async function updateChain(chainId: number, _prev: ActionState, formData:
   return { status: "success", message: "Saved." };
 }
 
-// Its steps, runs and mix row go with it (on delete cascade); examples stay,
-// no longer tied to a chain.
+// Its steps, runs and mix row go with it (on delete cascade), and so do its
+// saved examples: left behind with no chain, {examples} would feed them to
+// every other chain. Test photos uploaded for its runs go too, unless another
+// chain's run still shows them; photos from the app always stay.
 export async function deleteChain(chainId: number): Promise<ActionState> {
   await requireAdmin();
   if (!isId(chainId)) return fail("That chain doesn't exist.");
 
   const supabase = await createClient();
+  const { data: runs } = await supabase
+    .from("prompt_chain_runs")
+    .select("image_path")
+    .eq("chain_id", chainId)
+    .is("generation_id", null);
+  const uploaded = [
+    ...new Set(((runs ?? []) as { image_path: string }[]).map((r) => r.image_path).filter(isRunPhoto)),
+  ];
+
+  const { error: examplesError } = await supabase.from("ai_generation_examples").delete().eq("chain_id", chainId);
+  if (examplesError) return fail(`Couldn't delete the chain's examples: ${examplesError.message}`);
+
   const { data, error } = await supabase.from("prompt_chains").delete().eq("id", chainId).select("id");
   if (error) return databaseError("delete", error, { what: "chain" });
   if (!data?.length) return fail("That chain was already deleted.");
+
+  if (uploaded.length) {
+    // What other runs still use, now that this chain's runs are gone.
+    const { data: stillUsed, error: usedError } = await supabase
+      .from("prompt_chain_runs")
+      .select("image_path")
+      .in("image_path", uploaded);
+    if (!usedError) {
+      const keep = new Set(((stillUsed ?? []) as { image_path: string }[]).map((r) => r.image_path));
+      const orphans = uploaded.filter((path) => !keep.has(path));
+      if (orphans.length) {
+        const { error: removeError } = await supabase.storage.from(PHOTO_BUCKET).remove(orphans);
+        if (removeError) console.warn(`Deleted chain ${chainId}, but not its test photos`, removeError);
+      }
+    }
+  }
 
   revalidateChain(chainId);
   revalidatePath("/runs");

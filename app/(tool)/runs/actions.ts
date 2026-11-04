@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import type { ActionState } from "@/lib/action-state";
 import { requireAdmin } from "@/lib/auth";
 import { RUN_COLUMNS, RUN_STEP_COLUMNS, type Run, type RunStep } from "@/lib/chains";
-import { StepModelError, parseCaptions, runModel } from "@/lib/llm";
+import { STEP_DEADLINE_MS, StepModelError, parseCaptions, runModel } from "@/lib/llm";
 import { formatExamples, formatTerms, renderPrompt, usesPlaceholder, type Example, type Term } from "@/lib/prompts";
 import { fail, isId } from "@/lib/records";
 import { PHOTO_BUCKET, PHOTO_MAX_BYTES, PHOTO_TYPES, isRunPhoto, photoUrl, runPhotoPath } from "@/lib/storage";
@@ -141,7 +141,50 @@ async function loadImage(path: string) {
   return { data, mimeType };
 }
 
+type Supabase = Awaited<ReturnType<typeof createClient>>;
+
+// After a step's answer is saved: a failed step skips the rest and fails the
+// run; a successful last step finishes it with the captions. Guarded on the
+// run still running, so doing it twice changes nothing. Returns false when a
+// write didn't go through, and calling runStep again for the same step then
+// finishes the job (see below).
+async function finishRun(supabase: Supabase, runId: number, step: RunStep, isLast: boolean) {
+  if (step.status === "failed") {
+    const skipped = await supabase
+      .from("prompt_chain_run_steps")
+      .update({ status: "skipped" })
+      .eq("run_id", runId)
+      .gt("step_order", step.step_order)
+      .eq("status", "pending");
+    const failed = await supabase
+      .from("prompt_chain_runs")
+      .update({ status: "failed", error: `Step ${step.step_order} (${step.name}): ${step.error}`.slice(0, ERROR_MAX) })
+      .eq("id", runId)
+      .eq("status", "running");
+    return !skipped.error && !failed.error;
+  }
+  if (step.status === "succeeded" && isLast) {
+    const { error } = await supabase
+      .from("prompt_chain_runs")
+      .update({ status: "succeeded", captions: parseCaptions(step.output ?? "") })
+      .eq("id", runId)
+      .eq("status", "running");
+    return !error;
+  }
+  return true;
+}
+
+function revalidateRun(runId: number, chainId: number) {
+  revalidatePath("/");
+  revalidatePath("/runs");
+  revalidatePath(`/runs/${runId}`);
+  revalidatePath(`/chains/${chainId}`);
+  revalidatePath(`/chains/${chainId}/media`);
+}
+
 export async function runStep(runId: number, stepOrder: number): Promise<StepResult> {
+  // Everything below, model calls included, has to fit in the page's 60 s.
+  const deadlineAt = Date.now() + STEP_DEADLINE_MS;
   await requireAdmin();
   if (!isId(runId) || !Number.isInteger(stepOrder) || stepOrder < 1) return stepFail("That step doesn't exist.");
 
@@ -154,13 +197,36 @@ export async function runStep(runId: number, stepOrder: number): Promise<StepRes
   const run = runResult.data as Run | null;
   const steps = (stepsResult.data ?? []) as RunStep[];
   if (!run) return stepFail("That run was deleted.");
-  if (run.status !== "running") return stepFail("This run has already finished.");
   const step = steps.find((s) => s.step_order === stepOrder);
   if (!step) return stepFail("That step doesn't exist.");
-  if (step.status !== "pending") return stepFail("This step has already run.");
+  const isLast = stepOrder === steps.length;
+
+  // Asked again for a step that already answered (a lost response, a second
+  // tab, a resumed page): hand back what was saved, and finish the run if
+  // that didn't happen the first time.
+  if (step.status === "succeeded" || step.status === "failed") {
+    if (run.status === "running") {
+      if (!(await finishRun(supabase, runId, step, isLast))) {
+        return stepFail("The answer is saved, but the run couldn't be finished. Try again.");
+      }
+      if (step.status === "failed" || isLast) revalidateRun(runId, run.chain_id);
+    }
+    return {
+      status: step.status,
+      order: stepOrder,
+      output: step.output,
+      answeredBy: step.answered_by,
+      note: step.note,
+      error: step.error,
+      durationMs: step.duration_ms ?? 0,
+      captions: step.status === "succeeded" && isLast ? parseCaptions(step.output ?? "") : null,
+      done: step.status === "failed" || isLast,
+    };
+  }
+  if (run.status !== "running") return stepFail("This run has already finished.");
+  if (step.status !== "pending") return stepFail("This step was skipped because an earlier one failed.");
   const earlier = steps.filter((s) => s.step_order < stepOrder);
   if (earlier.some((s) => s.status !== "succeeded")) return stepFail("The steps before this one have to finish first.");
-  const isLast = stepOrder === steps.length;
 
   // The glossary and the saved examples, only when the prompts ask for them.
   const prompts = `${step.system_prompt}\n${step.user_prompt}`;
@@ -202,7 +268,7 @@ export async function runStep(runId: number, stepOrder: number): Promise<StepRes
       image,
       temperature: step.temperature === null ? null : Number(step.temperature),
       wantCaptions: isLast,
-    });
+    }, deadlineAt);
     output = answer.text.slice(0, OUTPUT_MAX);
     answeredBy = answer.answeredBy;
     note = answer.note?.slice(0, NOTE_MAX) ?? null;
@@ -238,36 +304,15 @@ export async function runStep(runId: number, stepOrder: number): Promise<StepRes
     .eq("status", "pending")
     .select("step_order");
   if (saveError) return stepFail(`Couldn't save the answer: ${saveError.message}`);
-  if (!saved?.length) return stepFail("This step has already run.");
-
-  if (!succeeded) {
-    await supabase
-      .from("prompt_chain_run_steps")
-      .update({ status: "skipped" })
-      .eq("run_id", runId)
-      .gt("step_order", stepOrder)
-      .eq("status", "pending");
-    await supabase
-      .from("prompt_chain_runs")
-      .update({ status: "failed", error: `Step ${stepOrder} (${step.name}): ${error}`.slice(0, ERROR_MAX) })
-      .eq("id", runId)
-      .eq("status", "running");
-  } else if (isLast) {
-    await supabase
-      .from("prompt_chain_runs")
-      .update({ status: "succeeded", captions: captions ?? [] })
-      .eq("id", runId)
-      .eq("status", "running");
-  }
+  // Another request answered this step first; ask again for what it saved.
+  if (!saved?.length) return stepFail("This step is already running in another tab. Try again in a moment.");
 
   const done = !succeeded || isLast;
-  if (done) {
-    revalidatePath("/");
-    revalidatePath("/runs");
-    revalidatePath(`/runs/${runId}`);
-    revalidatePath(`/chains/${run.chain_id}`);
-    revalidatePath(`/chains/${run.chain_id}/media`);
+  const savedStep: RunStep = { ...step, status: succeeded ? "succeeded" : "failed", output, error };
+  if (!(await finishRun(supabase, runId, savedStep, isLast))) {
+    return stepFail("The answer is saved, but the run couldn't be finished. Try again.");
   }
+  if (done) revalidateRun(runId, run.chain_id);
 
   return {
     status: succeeded ? "succeeded" : "failed",

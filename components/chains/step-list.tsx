@@ -182,6 +182,9 @@ function StepCard({
 // add one anywhere in the chain.
 export function StepList({ chainId, steps, models }: { chainId: number; steps: Step[]; models: Model[] }) {
   const [adding, setAdding] = useState(steps.length === 0);
+  // Bumped after each step is added, for a fresh form. Not the step count:
+  // deleting another step mustn't wipe a half-written one.
+  const [formKey, setFormKey] = useState(0);
   const full = steps.length >= MAX_STEPS;
 
   return (
@@ -198,14 +201,16 @@ export function StepList({ chainId, steps, models }: { chainId: number; steps: S
         <div className="rounded-2xl border border-dashed border-zinc-300 bg-surface p-4 dark:border-zinc-700">
           <h3 className="mb-4 font-semibold">New step</h3>
           <StepForm
-            // A fresh form each time it opens, and after each step is added.
-            key={steps.length}
+            key={formKey}
             action={addStep.bind(null, chainId)}
             models={models}
             stepOrder={steps.length + 1}
             isLast
             positions={steps.length + 1}
-            onDone={steps.length === 0 ? undefined : () => setAdding(false)}
+            onDone={() => {
+              setFormKey((key) => key + 1);
+              if (steps.length > 0) setAdding(false);
+            }}
             submitLabel="Add step"
           />
         </div>

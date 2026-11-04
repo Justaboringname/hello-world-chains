@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { startTransition, useActionState, useState, type FormEvent } from "react";
 import { createChain } from "@/app/(tool)/chains/actions";
 import { ActionMessage } from "@/components/action-message";
 import { IDLE } from "@/lib/action-state";
@@ -16,8 +16,16 @@ export function NewChainForm() {
   const [slug, setSlug] = useState("");
   const [slugEdited, setSlugEdited] = useState(false);
 
+  // By hand rather than <form action>, which resets the form after every
+  // submit: a taken slug shouldn't wipe the description.
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const formData = new FormData(event.currentTarget);
+    startTransition(() => formAction(formData));
+  }
+
   return (
-    <form action={formAction} className="flex flex-col gap-4">
+    <form onSubmit={handleSubmit} className="flex flex-col gap-4">
       <label className={labelClass}>
         Name
         <input

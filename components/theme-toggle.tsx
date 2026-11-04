@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { THEMES, THEME_COOKIE, THEME_MAX_AGE, type Theme } from "@/lib/theme";
 
 const LABELS: Record<Theme, { icon: string; label: string }> = {
@@ -22,6 +22,18 @@ function applyTheme(theme: Theme) {
 // root layout reads on the next page load.
 export function ThemeToggle({ initial, className = "" }: { initial: Theme; className?: string }) {
   const [theme, setTheme] = useState<Theme>(initial);
+
+  // React also owns <html>'s className (app/layout.tsx). A Server Action that
+  // revalidates re-renders it from the cookie its request carried, which can
+  // be older than a click made meanwhile. Re-applying after every render keeps
+  // what was picked last.
+  useEffect(() => {
+    const root = document.documentElement;
+    if (!root.classList.contains(theme)) {
+      root.classList.remove(...THEMES);
+      root.classList.add(theme);
+    }
+  });
 
   function choose(next: Theme) {
     setTheme(next);

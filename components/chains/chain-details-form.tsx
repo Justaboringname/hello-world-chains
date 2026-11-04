@@ -48,7 +48,7 @@ export function DeleteChainButton({ chain, runs }: { chain: Chain; runs: number 
     <form
       action={action}
       onSubmit={(event) => {
-        const message = `Delete “${chain.name}”, its steps and ${runs === 1 ? "its run" : `its ${runs} runs`}? Saved examples stay. This can't be undone.`;
+        const message = `Delete “${chain.name}”, its steps, ${runs === 1 ? "its run" : `its ${runs} runs`}, and the examples saved for it? This can't be undone.`;
         if (!window.confirm(message)) event.preventDefault();
       }}
       className="flex flex-wrap items-center gap-3"

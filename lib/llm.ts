@@ -10,9 +10,10 @@ import { ClaudeCallError, claudeAnswer } from "@/lib/claude";
 const GEMINI_DEFAULT = "gemini-3.5-flash-lite";
 const GEMINI_BACKUP = "gemini-3.1-flash-lite";
 
-// A step's own request gets this long; the page allows 60 s (maxDuration),
-// which leaves room to save the answer.
-const STEP_DEADLINE_MS = 52_000;
+// The model calls of one step finish by this; the page allows 60 s
+// (maxDuration). runStep passes a deadline that also counts the time it spent
+// loading the run and the photo, and leaves room to save the answer.
+export const STEP_DEADLINE_MS = 50_000;
 const CLAUDE_TIMEOUT_MS = 30_000;
 // Flash-Lite usually answers in a few seconds, but under load it can take 20+.
 const GEMINI_ATTEMPT_MS = 26_000;
@@ -61,9 +62,11 @@ function claudeReason(error: unknown) {
   return "Claude returned an error";
 }
 
-export async function runModel(request: StepRequest): Promise<StepAnswer> {
-  const deadlineAt = Date.now() + STEP_DEADLINE_MS;
-  const deadline = AbortSignal.timeout(STEP_DEADLINE_MS);
+export async function runModel(
+  request: StepRequest,
+  deadlineAt = Date.now() + STEP_DEADLINE_MS,
+): Promise<StepAnswer> {
+  const deadline = AbortSignal.timeout(Math.max(1, deadlineAt - Date.now()));
   const kind = provider(request.apiModelId);
   let note: string | null = null;
 
@@ -75,7 +78,8 @@ export async function runModel(request: StepRequest): Promise<StepAnswer> {
         system: request.system,
         prompt: request.prompt,
         schema: request.wantCaptions ? CAPTIONS_SCHEMA : null,
-        timeoutMs: CLAUDE_TIMEOUT_MS,
+        // Leave Gemini at least one try if Claude stalls.
+        timeoutMs: Math.max(MIN_ATTEMPT_MS, Math.min(CLAUDE_TIMEOUT_MS, deadlineAt - Date.now() - 12_000)),
         signal: deadline,
       });
       if (answer.text.trim()) {

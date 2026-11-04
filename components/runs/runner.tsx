@@ -365,7 +365,8 @@ export function Runner({
       )}
 
       <div className="flex flex-wrap items-center gap-3">
-        {runId && (
+        {/* Not while steps are running: leaving would orphan the loop below. */}
+        {runId && !busy && (
           <Link href={`/runs/${runId}`} className={primaryButtonClass}>
             {finished ? "Open the run" : "Open the run page"}
           </Link>
