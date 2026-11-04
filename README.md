@@ -10,8 +10,11 @@ main app's Supabase database and Google sign-in. Only users whose
 A **chain** is a list of steps. Each step sends a prompt (and, if ticked, the
 photo) to a model; later steps can use earlier answers. The last step writes
 the captions. The assignment's example is seeded as
-**🧪 Describe, riff, caption**: describe the photo → find five funny angles →
-write five captions.
+**🧪 Describe, riff, caption**, expanded to six steps: describe the photo
+(Haiku, the only step that sees it) → find five funny angles (Haiku) → draft
+ten captions with the glossary and saved examples (Sonnet) → an editor scores
+each draft for funny, specific and kind (Opus) → punch up the best six
+(Sonnet) → pick the final five (Opus). On Claude it runs in about 30 s.
 
 | Route                  | What it does                                                                 |
 | ---------------------- | ---------------------------------------------------------------------------- |

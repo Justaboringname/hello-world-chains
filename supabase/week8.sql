@@ -417,20 +417,25 @@ create policy "Superadmins can manage prompt chain run steps"
   using ((select public.is_superadmin()))
   with check ((select public.is_superadmin()));
 
--- 7. A demo chain: the assignment's three steps ------------------------------------------
--- Its first two steps use Claude Haiku 5.5, which week7.sql didn't seed.
+-- 7. A demo chain: the assignment's example, expanded to six steps ------------------------
+-- It uses Claude Haiku 5.5 and Sonnet 5.5, which week7.sql didn't seed.
 insert into public.llm_models (provider_id, name, api_model_id, supports_temperature, is_active)
-select p.id, 'Claude Haiku 5.5', 'claude-haiku-5-5', false, true
+select p.id, m.name, m.api_model_id, false, true
   from public.llm_providers p
+  cross join (values
+    ('Claude Haiku 5.5', 'claude-haiku-5-5'),
+    ('Claude Sonnet 5.5', 'claude-sonnet-5-5')
+  ) as m (name, api_model_id)
  where p.name = 'Anthropic'
 on conflict (api_model_id) do nothing;
 
--- Describe the photo, find what's funny, then write five captions, with the
--- glossary ({terms}) and the saved funny captions ({examples}) in the last
--- prompt. Only added if no chain has its slug yet.
+-- Describe the photo, find what's funny, draft ten captions (with the
+-- glossary, {terms}, and the saved funny captions, {examples}), have an
+-- editor score them, punch up the best six, and pick the final five. Only
+-- added if no chain has its slug yet.
 insert into public.prompt_chains (slug, name, description)
 select 'describe-riff-caption', '🧪 Describe, riff, caption',
-       'Three steps: describe the photo, find the funny angles, write five captions'
+       'Six steps: describe the photo, find the funny angles, draft ten captions, score them, punch up the best, pick the final five'
  where not exists (select 1 from public.prompt_chains where slug = 'describe-riff-caption');
 
 insert into public.prompt_chain_steps
@@ -447,16 +452,33 @@ select c.id, s.step_order, s.name, (select id from public.llm_models where api_m
      $p$You are a comedy writer for a website where college students who are new to New York City post photos and vote on the funniest caption. Punch up, never down: no jokes about anyone's appearance, race, ethnicity, religion, gender, sexuality or disability.$p$,
      E'Here is a description of a photo:\n{previous}\n\nList 5 different comedic angles on it (an observation, an exaggeration, a comparison, a New York or college-life truth, an absurd what-if), one or two sentences each.',
      'Plain text: five numbered comedic angles'),
-    (3, 'Write five captions', 'claude-opus-5-5', false,
+    (3, 'Draft ten captions', 'claude-sonnet-5-5', false,
      $p$You write photo captions for a website where college students who are new to New York City post photos from around the city, and everyone votes on the funniest caption.
 
 Rules:
-- Write exactly 5 captions. Each one takes a different angle.
+- Each draft takes a different angle on what is actually in the photo.
 - One line each, under 100 characters. No hashtags, no surrounding quotation marks, at most one emoji.
 - Be specific to this photo. Generic captions that could fit any picture lose.
 - Use a glossary term only where it fits naturally.
 - Be funny and kind: punch up. Never joke about anyone's appearance, race, ethnicity, religion, gender, sexuality or disability.$p$,
-     E'The photo:\n{step_1}\n\nComedic angles to work from:\n{previous}\n\nGlossary (campus and city words the audience uses):\n{terms}\n\nCaptions people found funny before, to show the voice (don''t copy them):\n{examples}\n\nWrite 5 captions for this photo.',
+     E'The photo:\n{step_1}\n\nComedic angles to work from:\n{previous}\n\nGlossary (campus and city words the audience uses):\n{terms}\n\nCaptions people found funny before, to show the voice (don''t copy them):\n{examples}\n\nWrite 10 draft captions for this photo, numbered 1 to 10, one per line.',
+     'Plain text: ten numbered draft captions'),
+    (4, 'Score the drafts', 'claude-opus-5-5', false,
+     $p$You are a tough comedy editor for a website where college students who are new to New York City vote on the funniest photo caption. You judge drafts; you don't write new ones.$p$,
+     E'The photo:\n{step_1}\n\nDrafts:\n{previous}\n\nScore every draft from 1 to 10 on three things:\n- Funny: would a student laugh or send it to a friend?\n- Specific: could it only fit this photo?\n- Kind: it punches up. A draft that jokes about anyone''s appearance, race, ethnicity, religion, gender, sexuality or disability gets 0 overall.\n\nOne line per draft: its number, the three scores, the total, and a few words on what would make it better. Then list the numbers of the 6 best drafts.',
+     'Plain text: three scores and a note per draft, then the 6 best'),
+    (5, 'Punch up the best', 'claude-sonnet-5-5', false,
+     $p$You are a comedy punch-up writer. You make good captions sharper: tighter wording, a stronger last word, a more specific detail. You keep each joke's idea.$p$,
+     E'The photo:\n{step_1}\n\nDrafts:\n{step_3}\n\nThe editor''s scores and notes:\n{previous}\n\nRewrite the 6 drafts the editor picked, using the notes. Numbered, one per line, each under 100 characters, no hashtags, no surrounding quotation marks, at most one emoji.',
+     'Plain text: six punched-up captions'),
+    (6, 'Pick the final five', 'claude-opus-5-5', false,
+     $p$You choose which captions go up for a vote on a website where college students who are new to New York City post photos, and everyone votes on the funniest caption.
+
+Rules:
+- Exactly 5 captions, each taking a different angle.
+- One line each, under 100 characters. No hashtags, no surrounding quotation marks, at most one emoji.
+- Be funny and kind: punch up. Never joke about anyone's appearance, race, ethnicity, religion, gender, sexuality or disability.$p$,
+     E'The photo:\n{step_1}\n\nPunched-up captions:\n{previous}\n\nPick the 5 funniest that each take a different angle, fix anything that breaks the rules, and return them best first.',
      'JSON {"captions": [5 strings]}')
   ) as s (step_order, name, model, sends_image, system_prompt, user_prompt, output_format)
  where c.slug = 'describe-riff-caption'
