@@ -90,9 +90,10 @@ every step in one statement, which is why `week7.sql`'s seed no longer uses
 
 Authentication → URL Configuration → Redirect URLs: add
 `http://localhost:3002/auth/callback` and
-`https://<this-deployment>/auth/callback` (the
-`https://*-<vercel-team-slug>.vercel.app/auth/callback` wildcard covers the
-commit-specific URLs).
+`https://<production-domain>/auth/callback`. Commit-specific URLs need a
+wildcard entry such as `https://*-<vercel-team-slug>.vercel.app/auth/callback`;
+without a match, Supabase sends people to the Site URL (the main app) without
+signing them in here.
 
 ### 3. Vercel
 
