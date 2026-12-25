@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="420" viewBox="0 0 1280 420" role="img" aria-labelledby="t">
+<title id="t">Hello World Prompt Chains. The example chain has six steps: describe the photo with Haiku, find five angles with Haiku, draft ten captions with Sonnet, score each draft with Opus, punch up the best six with Sonnet, pick the final five with Opus.</title>
+<style>
+.sans { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif; }
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.tx { fill: #ecece8; }
+.mu { fill: #9b9a94; }
+.clay { fill: #d97757; }
+.sage { fill: #9bb07c; }
+.eyebrow { font-size: 22px; letter-spacing: 4px; }
+.title { font-weight: 700; letter-spacing: -1.5px; }
+.tag { font-size: 28px; }
+.node { font-size: 24px; font-weight: 600; }
+.sub { font-size: 22px; }
+.cap { font-size: 22px; }
+.small { font-size: 20px; }
+.num { font-variant-numeric: tabular-nums; }
+.hdr { font-size: 20px; }
+.row { font-size: 24px; }
+.val { font-size: 22px; }
+</style>
+<rect x="0.5" y="0.5" width="1279" height="419" rx="20" fill="#181818" stroke="#2f2f2f" stroke-width="1"/>
+<text class="mono eyebrow mu" x="72" y="104">HELLO WORLD · WEEK 8</text>
+<text class="sans title tx" x="68" y="190" style="font-size:76px">Prompt Chains</text>
+<text class="sans tag mu" x="72" y="250">Build a chain of prompts.</text>
+<text class="sans tag mu" x="72" y="290">Each step can use earlier answers.</text>
+<text class="sans tag mu" x="72" y="330">The last one writes the captions.</text>
+<g fill="none" stroke="#5a5955" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M928 102 H956"/>
+<path d="M1086 146 V166"/>
+<path d="M956 210 H928"/>
+<path d="M798 254 V274"/>
+<path d="M928 318 H956"/>
+</g>
+<rect x="668" y="58" width="260" height="88" rx="14" fill="#212121" stroke="#333332" stroke-width="1.5"/>
+<circle cx="690" cy="90" r="5" fill="#9bb07c"/>
+<text class="sans node tx" x="704" y="98">1 Describe</text>
+<text class="sans sub mu" x="704" y="130">Haiku</text>
+<rect x="956" y="58" width="260" height="88" rx="14" fill="#212121" stroke="#333332" stroke-width="1.5"/>
+<circle cx="978" cy="90" r="5" fill="#9bb07c"/>
+<text class="sans node tx" x="992" y="98">2 Angles</text>
+<text class="sans sub mu" x="992" y="130">Haiku</text>
+<rect x="956" y="166" width="260" height="88" rx="14" fill="#212121" stroke="#333332" stroke-width="1.5"/>
+<circle cx="978" cy="198" r="5" fill="#9bb07c"/>
+<text class="sans node tx" x="992" y="206">3 Draft 10</text>
+<text class="sans sub mu" x="992" y="238">Sonnet</text>
+<rect x="668" y="166" width="260" height="88" rx="14" fill="#212121" stroke="#333332" stroke-width="1.5"/>
+<circle cx="690" cy="198" r="5" fill="#9bb07c"/>
+<text class="sans node tx" x="704" y="206">4 Score</text>
+<text class="sans sub mu" x="704" y="238">Opus</text>
+<rect x="668" y="274" width="260" height="88" rx="14" fill="#212121" stroke="#333332" stroke-width="1.5"/>
+<circle cx="690" cy="306" r="5" fill="#9bb07c"/>
+<text class="sans node tx" x="704" y="314">5 Punch up</text>
+<text class="sans sub mu" x="704" y="346">Sonnet</text>
+<rect x="956" y="274" width="260" height="88" rx="14" fill="#212121" stroke="#333332" stroke-width="1.5"/>
+<circle cx="978" cy="306" r="5" fill="#d97757"/>
+<text class="sans node tx" x="992" y="314">6 Pick 5</text>
+<text class="sans sub mu" x="992" y="346">Opus</text>
+</svg>

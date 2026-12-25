@@ -1,6 +1,22 @@
-# Hello World Prompt Chains
+<div align="center">
 
-Week 8: a prompt chain tool for the
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/hero-dark.svg">
+  <img src="assets/hero-light.svg" width="100%" alt="Prompt Chains for Hello World, week 8. The example chain has six steps: describe with Haiku, find angles with Haiku, draft ten with Sonnet, score with Opus, punch up with Sonnet, pick five with Opus. Each step can use earlier answers.">
+</picture>
+
+<br>
+
+![Next.js 16](https://img.shields.io/badge/Next.js-16-788c5d?style=flat-square)
+![Supabase](https://img.shields.io/badge/database-Supabase-788c5d?style=flat-square)
+![Models: Claude + Gemini](https://img.shields.io/badge/models-Claude%20%2B%20Gemini-788c5d?style=flat-square)
+![Superadmins only](https://img.shields.io/badge/access-superadmins%20only-d97757?style=flat-square)
+
+</div>
+
+_Last updated: 2026-12-26_
+
+**Hello World Prompt Chains** is a prompt chain tool (week 8) for the
 [Hello World](https://github.com/Justaboringname/hello-world) caption app and
 its [admin panel](https://github.com/Justaboringname/hello-world-admin). It's
 a separate Next.js app in its own repository and Vercel project, sharing the
@@ -15,6 +31,8 @@ the captions. The assignment's example is seeded as
 ten captions with the glossary and saved examples (Sonnet) → an editor scores
 each draft for funny, specific and kind (Opus) → punch up the best six
 (Sonnet) → pick the final five (Opus). On Claude it runs in about 30 s.
+
+## Routes
 
 | Route                  | What it does                                                                 |
 | ---------------------- | ---------------------------------------------------------------------------- |
